@@ -14,7 +14,7 @@ model User{
   email String @unique
   username String? @unique
 
-  firstName String?
+  firstName String?  // ? means optioal
   lastName String?
   imageUrl String?
 
@@ -23,3 +23,7 @@ model User{
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+// after that i terminal write npx prisma migrate dev     it loads env variable and convert prisma into postgress DB
+
+// then npx prisma db push   to update data in DB 
