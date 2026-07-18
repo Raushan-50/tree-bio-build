@@ -21,8 +21,9 @@ model User {
 
   links Link[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  socialLinks SocialLink[]
 }
 
 // after that i terminal write npx prisma migrate dev     it loads env variable and convert prisma into postgress DB
@@ -35,10 +36,22 @@ model Link {
   description String? @db.VarChar(500)
   clickCount  Int     @default(0)
 
-  userId      String
+  userId String
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)  // cascade 
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade) // cascade 
+}
+
+model SocialLink {
+  id       String @id @default(cuid())
+  platform String
+  url      String
+  userId   String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

@@ -55,7 +55,7 @@ const ClaimLinkForm = () => {
                 if(result.success){
                     toast.success("Link claimed sucessfully")
                     setLinkValue("")
-                    router.push("/admin/myTree")
+                    router.push("/admin/my-tree")
                 }
             }
         } catch (error) {

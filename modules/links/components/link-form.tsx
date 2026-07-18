@@ -24,7 +24,9 @@ import {
 } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
 import { LinkFormWithPreview, LinkCard } from './link-card';
-import { createLinkByUser } from '../actions';
+import { addSocialLink, createLinkByUser, editSocialLink } from '../actions';
+import { createUserProfile } from '@/modules/profile/actions';
+import { SocialLinkFormData, SocialLinkModal } from './social-link-model';
 
 // Zod schemas
 const profileSchema = z.object({
@@ -60,8 +62,15 @@ const linkSchema = z.object({
         .optional(),
 });
 
+const socialLinkSchema = z.object({
+    platform: z.enum(["instagram", "youtube", "email"]),
+    url: z.string().url("Please enter a valid URL"),
+});
+
+
 export type ProfileFormData = z.infer<typeof profileSchema>;
 export type LinkFormData = z.infer<typeof linkSchema>;
+export type socialLinksData = z.infer<typeof socialLinkSchema>
 
 interface Link {
     id: string;
@@ -79,6 +88,12 @@ interface Profile {
     imageUrl?: string;
 }
 
+interface SocialLink {
+    id: string;
+    platform: "instagram" | "youtube" | "email";
+    url: string;
+}
+
 interface props {
     username: string;
     bio: string;
@@ -90,13 +105,18 @@ interface props {
         clickCount: number;
         createdAt: Date;
     }[];
+    socialLinks?: SocialLink[]; // Add social links prop
 }
 
 
 
-const LinkForm = ({ username, bio, link }: props) => {
+const LinkForm = ({ username, bio, link, socialLinks: initialSocialLinks = [] }: props) => {
 
-    const currentUser = useUser(); const [profile, setProfile] = useState<Profile>({
+    const currentUser = useUser();
+
+    console.log(currentUser.user?.firstName);
+
+    const [profile, setProfile] = useState<Profile>({
         firstName: currentUser.user?.firstName || "",
         lastName: currentUser.user?.lastName || "",
         username: username || "",
@@ -104,14 +124,36 @@ const LinkForm = ({ username, bio, link }: props) => {
         imageUrl: currentUser?.user?.imageUrl || `https://avatar.iran.liara.run/username?username=[${currentUser.user?.firstName}+${currentUser.user?.lastName}]`,
     })
 
+
+
+
     const [isAddingLink, setIsAddingLink] = React.useState(false);
     const [editingProfile, setEditingProfile] = useState(false);
     const [links, setLinks] = React.useState<Link[]>(link || []);
     const [editingLinkId, setEditingLinkId] = React.useState<string | null>(null);
-    // const [userSocialLinks, setUserSocialLinks] = React.useState<SocialLink[]>(initialSocialLinks);
-    // const [isSocialModalOpen, setIsSocialModalOpen] = React.useState(false);
-    // const [editingSocialLink, setEditingSocialLink] = React.useState<SocialLink | null>(null);
 
+    // Social Links
+    const [userSocialLinks, setUserSocialLinks] = React.useState<SocialLink[]>(initialSocialLinks);
+    const [isSocialModalOpen, setIsSocialModalOpen] = React.useState(false);
+    const [editingSocialLink, setEditingSocialLink] = React.useState<SocialLink | null>(null);
+    const handleAddSocialLink = () => {
+        setEditingSocialLink(null)
+        setIsSocialModalOpen(true)
+    }
+
+
+    const getSocialIcon = (platform: string) => {
+        switch (platform) {
+            case "instagram":
+                return Instagram;
+            case "youtube":
+                return Youtube;
+            case "email":
+                return Mail;
+            default:
+                return Mail;
+        }
+    };
 
     // Profile form
     const profileForm = useForm<ProfileFormData>({
@@ -134,7 +176,66 @@ const LinkForm = ({ username, bio, link }: props) => {
         },
     });
 
-    const onProfileSubmit = async (data: ProfileFormData) => { }
+    const onProfileSubmit = async (data: ProfileFormData) => {
+
+        try {
+            setProfile((prev) => ({ ...prev, ...data }));
+
+            const updatedProfile = await createUserProfile(data);
+
+            console.log("Updated Profile:", updatedProfile);
+            toast.success("Profile updated successfully!");
+        } catch (error) {
+            console.error("Error updating profile:", error);
+            toast.error("Failed to update profile.");
+        } finally {
+            profileForm.reset();
+            setEditingProfile(false);
+        }
+
+    }
+
+    const onSocialLinkSubmit = async (data: SocialLinkFormData) => {
+        try {
+            if (editingSocialLink) {
+
+                const result = await editSocialLink(data, editingSocialLink.id);
+                if (result?.sucess) {
+                    setUserSocialLinks((prev) =>
+                        prev.map((link) =>
+                            link.id === editingSocialLink.id
+                                ? { ...link, platform: data.platform, url: data.url }
+                                : link
+                        )
+                    );
+                    toast.success(`${data.platform} link updated successfully!`);
+                } else {
+                    toast.error(result?.error || "Failed to update social link.");
+                }
+            } else {
+                // Add new social link
+                const result = await addSocialLink(data);
+                if (result?.sucess && result?.data) {
+                    const newSocialLink: SocialLink = {
+                        id: result.data.id,
+                        platform: data.platform,
+                        url: data.url,
+                    };
+                    setUserSocialLinks((prev) => [...prev, newSocialLink]);
+                    toast.success(`${data.platform} link added successfully!`);
+                } else {
+                    toast.error(result?.error || "Failed to add social link.");
+                }
+            }
+        } catch (error) {
+            console.error("Error saving social link:", error);
+            toast.error("Failed to save social link.");
+        } finally {
+            setEditingSocialLink(null);
+        }
+    };
+
+
     const onLinkSubmit = async (data: LinkFormData) => {
         try {
             const link = await createLinkByUser(data);
@@ -268,6 +369,47 @@ const LinkForm = ({ username, bio, link }: props) => {
 
                     </div>
 
+                    {/* Social Links */}
+                    <div className="mt-4 flex gap-2 flex-wrap">
+                        {
+                            userSocialLinks.map((socialLink) => {
+                                const Icon = getSocialIcon(socialLink.platform);
+                                return (
+                                    <div key={socialLink.id} className="relative group">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-9 w-9 p-0 bg-transparent"
+                                            onClick={() => window.open(socialLink.url, '_blank')}
+                                        >
+                                            <Icon size={16} />
+                                        </Button>
+
+                                        {/* Delete button on hover */}
+                                        <Button
+                                            size="sm"
+                                            variant="destructive"
+                                            className="absolute -top-2 -right-2 h-5 w-5 rounded-full p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                                        // onClick={() => handleDeleteSocialLink(socialLink.id)}
+                                        >
+                                            <X size={10} />
+                                        </Button>
+                                    </div>
+                                )
+                            })
+                        }
+
+                        {/* Add new social link button */}
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-9 w-9 p-0 border-dashed bg-transparent"
+                            onClick={handleAddSocialLink}
+                        >
+                            <Plus size={16} />
+                        </Button>
+
+                    </div>
 
                 </CardContent>
             </Card>
@@ -311,6 +453,19 @@ const LinkForm = ({ username, bio, link }: props) => {
                     )
                 }
             </div>
+
+            {/* Social Link Modal */}
+            <SocialLinkModal
+                isOpen={isSocialModalOpen}
+                onClose={() => setIsSocialModalOpen(false)}
+                onSubmit={onSocialLinkSubmit}
+                defaultValues={editingSocialLink ? {
+                    platform: editingSocialLink.platform,
+                    url: editingSocialLink.url
+                } : undefined}
+            />
+
+
         </div>
     )
 }
