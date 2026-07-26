@@ -90,3 +90,20 @@ export const createUserProfile = async (data: ProfileFormData) => {
 
     }
 }
+
+
+export const getUserByUsername = async (username:string)=>{
+
+  const currentUsername = await db.user.findUnique({
+    where:{
+      username:username
+    },
+   include:{
+    
+    links:true,
+    socialLinks:true
+   }
+   
+  })
+  return currentUsername;
+}
