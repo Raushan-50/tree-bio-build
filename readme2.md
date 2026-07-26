@@ -48,3 +48,12 @@ npx prisma studio -- it will show the database
 In Next.js we have two types of components:-
    1. Server Component (by default)-for DB query,no interaction,fetching,no window access
    2. Client component-events calling,interactions,hooks,no direct access of DB
+
+
+Assignment
+1. rrouting and advance routing
+2. api route handlers and server acton
+3. client and server side components
+4. routing related hooks in nextjs app router
+5. revalidatepath and revalidatetag
+6. types of pages (page.loading,error,not-found,layout,middleware)   
