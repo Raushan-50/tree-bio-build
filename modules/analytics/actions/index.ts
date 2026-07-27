@@ -2,7 +2,7 @@
 
 import { db } from "@/lib/db";
 import { headers } from "next/headers";
-import { normalizeIP } from "../utils";
+import { normalizeIP, fillMissingDates } from "../utils";
 
 export const logProfileVist = async (userId: string, visitorIp?: string) => {
   const headerList = await headers();
@@ -137,7 +137,7 @@ export const getDailyProfileVisits = async (userId: string, days: number = 30) =
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
 
-    return chartData;
+    return fillMissingDates(chartData, days, "visits") as { date: string; visits: number }[];
   } catch (error) {
     console.error("Error fetching daily profile visits:", error);
     return null;
@@ -197,8 +197,8 @@ export const getUserAnalytics = async (userId: string) => {
     );
 
     // Most clicked link
-    const mostClickedLink = userLinks.reduce((max, link) => 
-      link.clickCount > (max?.clickCount || 0) ? link : max, 
+    const mostClickedLink = userLinks.reduce((max, link) =>
+      link.clickCount > (max?.clickCount || 0) ? link : max,
       null as typeof userLinks[0] | null
     );
 
@@ -229,14 +229,29 @@ export const logLinkClick = async (linkId: string, clickerIp?: string) => {
     }
 
     const headersList = await headers();
-    let ip = clickerIp || 
-             headersList.get("x-forwarded-for")?.split(",")[0] ||
-             headersList.get("x-real-ip") ||
-             headersList.get("cf-connecting-ip") ||
-             "unknown";
+    let ip = clickerIp ||
+      headersList.get("x-forwarded-for")?.split(",")[0] ||
+      headersList.get("x-real-ip") ||
+      headersList.get("cf-connecting-ip") ||
+      "unknown";
 
     // Normalize the IP
     ip = normalizeIP(ip.trim());
+
+    const recentClick = await db.linkAnalytics.findFirst({
+      where: {
+        linkId,
+        clickerIp: ip,
+        clickedAt: {
+          gte: new Date(Date.now() - 60 * 60 * 1000), // Last hour
+        },
+      },
+    });
+
+    if (recentClick) {
+      console.log(`Skipped duplicate click for link: ${linkExists.title} from IP: ${ip}`);
+      return recentClick;
+    }
 
     const result = await db.$transaction(async (tx) => {
       const analytics = await tx.linkAnalytics.create({
@@ -277,7 +292,7 @@ export const logLinkClick = async (linkId: string, clickerIp?: string) => {
     } catch (fallbackError) {
       console.error("Fallback increment also failed:", fallbackError);
     }
-    
+
     return null;
   }
 };

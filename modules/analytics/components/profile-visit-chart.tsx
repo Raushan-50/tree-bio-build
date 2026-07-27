@@ -67,7 +67,13 @@ export function ProfileVisitsChart({ data }: ProfileVisitsChartProps) {
                 }}
                 className="text-zinc-600 dark:text-zinc-400"
               />
-              <YAxis tickLine={false} axisLine={false} tickMargin={8} className="text-zinc-600 dark:text-zinc-400" />
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                allowDecimals={false}
+                className="text-zinc-600 dark:text-zinc-400"
+              />
               <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
               <Area
                 dataKey="visits"

@@ -26,8 +26,8 @@ const ClaimLinkForm = () => {
 
     useEffect(()=>{
         if(linkValue.trim()){
+            setIsChecking(true)
             const timer=setTimeout(async ()=>{
-                setIsChecking(true)
                 try {
                     const result=await checkProfileUsernameAvailability(linkValue);
                     setIsAvailable(result.available)
@@ -38,7 +38,9 @@ const ClaimLinkForm = () => {
                 finally{
                     setIsChecking(false);
                 }
-            })
+            }, 400)
+
+            return () => clearTimeout(timer);
         }
         else{
             setIsAvailable(null)

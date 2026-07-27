@@ -24,9 +24,11 @@ import {
 } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
 import { LinkFormWithPreview, LinkCard } from './link-card';
-import { addSocialLink, createLinkByUser, editSocialLink } from '../actions';
+import { addSocialLink, createLinkByUser, deleteLinkByUser, deleteSocialLink, editSocialLink, updateLinkByUser } from '../actions';
 import { createUserProfile } from '@/modules/profile/actions';
 import { SocialLinkFormData, SocialLinkModal } from './social-link-model';
+import { TreeToolbar } from './tree-toolbar';
+import { PhonePreview, previewThemes, type PreviewTheme } from './phone-preview';
 
 // Zod schemas
 const profileSchema = z.object({
@@ -136,6 +138,7 @@ const LinkForm = ({ username, bio, link, socialLinks: initialSocialLinks = [] }:
     const [userSocialLinks, setUserSocialLinks] = React.useState<SocialLink[]>(initialSocialLinks);
     const [isSocialModalOpen, setIsSocialModalOpen] = React.useState(false);
     const [editingSocialLink, setEditingSocialLink] = React.useState<SocialLink | null>(null);
+    const [previewTheme, setPreviewTheme] = React.useState<PreviewTheme>(previewThemes[0]);
     const handleAddSocialLink = () => {
         setEditingSocialLink(null)
         setIsSocialModalOpen(true)
@@ -235,6 +238,24 @@ const LinkForm = ({ username, bio, link, socialLinks: initialSocialLinks = [] }:
         }
     };
 
+    const handleDeleteSocialLink = async (socialLinkId: string) => {
+        const previous = userSocialLinks;
+        setUserSocialLinks((prev) => prev.filter((link) => link.id !== socialLinkId));
+        try {
+            const result = await deleteSocialLink(socialLinkId);
+            if (!result?.success) {
+                setUserSocialLinks(previous);
+                toast.error(result?.error || "Failed to delete social link.");
+            } else {
+                toast.success("Social link removed.");
+            }
+        } catch (error) {
+            console.error("Error deleting social link:", error);
+            setUserSocialLinks(previous);
+            toast.error("Failed to delete social link.");
+        }
+    };
+
 
     const onLinkSubmit = async (data: LinkFormData) => {
         try {
@@ -255,10 +276,64 @@ const LinkForm = ({ username, bio, link, socialLinks: initialSocialLinks = [] }:
         }
     }
 
-    const onEditLinkSubmit = async (data: LinkFormData) => { }
+    const onEditLinkSubmit = async (data: LinkFormData) => {
+        if (!editingLinkId) return;
+        try {
+            const result = await updateLinkByUser(data, editingLinkId);
+            if (result?.success) {
+                setLinks((prev) =>
+                    prev.map((l) => (l.id === editingLinkId ? { ...l, ...data } : l))
+                );
+                toast.success("Link updated successfully!");
+            } else {
+                toast.error(result?.error || "Failed to update link.");
+            }
+        } catch (error) {
+            console.error("Error updating link:", error);
+            toast.error("Failed to update link.");
+        } finally {
+            linkForm.reset();
+            setIsAddingLink(false);
+            setEditingLinkId(null);
+        }
+    }
+
+    const handleEditLink = (linkId: string) => {
+        setEditingLinkId(linkId);
+        setIsAddingLink(true);
+    }
+
+    const handleDeleteLink = async (linkId: string) => {
+        if (typeof window !== "undefined" && !window.confirm("Delete this link? This can't be undone.")) {
+            return;
+        }
+        const previous = links;
+        setLinks((prev) => prev.filter((l) => l.id !== linkId));
+        try {
+            const result = await deleteLinkByUser(linkId);
+            if (!result?.success) {
+                setLinks(previous);
+                toast.error(result?.error || "Failed to delete link.");
+            } else {
+                toast.success("Link deleted.");
+            }
+        } catch (error) {
+            console.error("Error deleting link:", error);
+            setLinks(previous);
+            toast.error("Failed to delete link.");
+        }
+    }
 
     return (
-        <div className='w-full max-w-2xl mx-auto space-y-6'>
+        <div className="w-full space-y-6">
+            <TreeToolbar
+                username={profile.username}
+                theme={previewTheme}
+                onThemeChange={setPreviewTheme}
+            />
+
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] gap-8 items-start">
+                <div className='w-full max-w-2xl mx-auto lg:mx-0 space-y-6'>
             {/* Profile Section */}
             <Card className="border-2 border-dashed border-gray-200 hover:border-green-400 transition-colors">
                 <CardContent className="p-6">
@@ -390,7 +465,7 @@ const LinkForm = ({ username, bio, link, socialLinks: initialSocialLinks = [] }:
                                             size="sm"
                                             variant="destructive"
                                             className="absolute -top-2 -right-2 h-5 w-5 rounded-full p-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                                        // onClick={() => handleDeleteSocialLink(socialLink.id)}
+                                            onClick={() => handleDeleteSocialLink(socialLink.id)}
                                         >
                                             <X size={10} />
                                         </Button>
@@ -418,8 +493,8 @@ const LinkForm = ({ username, bio, link, socialLinks: initialSocialLinks = [] }:
                     <LinkCard
                         key={link.id}
                         link={link}
-                        onDelete={() => { }}
-                        onEdit={() => { }}
+                        onDelete={handleDeleteLink}
+                        onEdit={handleEditLink}
                     />
                 ))}
 
@@ -464,8 +539,19 @@ const LinkForm = ({ username, bio, link, socialLinks: initialSocialLinks = [] }:
                     url: editingSocialLink.url
                 } : undefined}
             />
+                </div>
 
-
+                <PhonePreview
+                    firstName={profile.firstName}
+                    lastName={profile.lastName}
+                    username={profile.username}
+                    bio={profile.bio}
+                    imageUrl={profile.imageUrl}
+                    links={links}
+                    socialLinks={userSocialLinks}
+                    theme={previewTheme}
+                />
+            </div>
         </div>
     )
 }
