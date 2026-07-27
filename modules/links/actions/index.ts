@@ -92,3 +92,72 @@ export const editSocialLink = async (data: SocialLinkFormData, socialLinkId: str
     await db.socialLink.update({ where: { id: socialLinkId, user: { clerkId: user.id } }, data: data });
     return { sucess: true, message: "Social link updated successfully!" }
 }
+
+export const deleteSocialLink = async (socialLinkId: string) => {
+    const user = await currentUser();
+
+    if (!user) return { success: false, error: "No authenticated user found" };
+
+    try {
+        await db.socialLink.delete({
+            where: { id: socialLinkId, user: { clerkId: user.id } },
+        });
+        return { success: true, message: "Social link deleted successfully!" };
+    } catch (error) {
+        console.error("Error deleting social link:", error);
+        return { success: false, error: "Failed to delete social link." };
+    }
+};
+
+export const updateLinkByUser = async (data: LinkFormData, linkId: string) => {
+    const user = await currentUser();
+
+    if (!user) return { success: false, error: "No authenticated user found" };
+
+    try {
+        const link = await db.link.update({
+            where: { id: linkId, user: { clerkId: user.id } },
+            data: {
+                title: data.title,
+                url: data.url,
+                description: data.description,
+            },
+        });
+
+        return {
+            success: true,
+            message: "Link updated successfully",
+            data: link,
+        };
+    } catch (error) {
+        console.error("Error updating link:", error);
+        return { success: false, error: "Failed to update link." };
+    }
+};
+
+export const deleteLinkByUser = async (linkId: string) => {
+    const user = await currentUser();
+
+    if (!user) return { success: false, error: "No authenticated user found" };
+
+    try {
+        const link = await db.link.findFirst({
+            where: { id: linkId, user: { clerkId: user.id } },
+            select: { id: true },
+        });
+
+        if (!link) {
+            return { success: false, error: "Link not found." };
+        }
+
+        await db.$transaction([
+            db.linkAnalytics.deleteMany({ where: { linkId } }),
+            db.link.delete({ where: { id: linkId } }),
+        ]);
+
+        return { success: true, message: "Link deleted successfully!" };
+    } catch (error) {
+        console.error("Error deleting link:", error);
+        return { success: false, error: "Failed to delete link." };
+    }
+};

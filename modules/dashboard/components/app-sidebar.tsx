@@ -4,8 +4,8 @@ import {
   BarChart3,
   Settings,
   QrCode,
-  TrendingUp,
   Link2,
+  ExternalLink,
 } from "lucide-react";
 import {
   Sidebar,
@@ -24,6 +24,9 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import UserControl from "@/modules/home/components/user-control";
+import { getCurrentUsername } from "@/modules/profile/actions";
+import { useEffect, useState } from "react";
 
 // Main navigation items
 const mainNavItems = [
@@ -56,15 +59,17 @@ const toolsItems = [
     url: "/admin/tools/shortener",
     icon: Link2,
   },
-  {
-    title: "Analytics",
-    url: "/admin/tools/analytics",
-    icon: TrendingUp,
-  },
 ];
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const [username, setUsername] = useState<string | null>(null);
+
+  useEffect(() => {
+    getCurrentUsername()
+      .then((profile) => setUsername(profile?.username ?? null))
+      .catch(() => setUsername(null));
+  }, []);
 
   return (
     <Sidebar>
@@ -131,6 +136,25 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarSeparator />
+        {username && (
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild size="lg">
+                <Link href={`/${username}`} target="_blank">
+                  <ExternalLink className="size-5" />
+                  <span className="font-medium">View my page</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        )}
+        <div className="flex items-center gap-2 px-2 py-2">
+          <UserControl showName />
+        </div>
+      </SidebarFooter>
     </Sidebar>
   );
 }
